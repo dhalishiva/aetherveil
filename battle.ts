@@ -43,7 +43,7 @@ function creature(scene:T.Scene,type:number,x:number,z:number,id:number){
  for(let i=0;i<9;i++)shard(core,1.13*cos(i*PI/8),2.25+1.13*sin(i*PI/8),.3,.09,.26,.09).rotation.z=i*PI/8-PI/2
  }
  }
- const hp=[60,108,54,600][type]
+ const hp=[70,140,64,1250][type]
  const warning=mesh(scene,new T.RingGeometry(.91,1,48).rotateX(-PI/2),new T.MeshBasicMaterial({color:'#ff4d29',transparent:true,opacity:.87,side:T.DoubleSide}))
  warning.visible=false
  return {body,type,core,limbs,hp,total:hp,home:body.position.clone(),wind:0,cool:0,status:-1,remaining:0,flash:0,warning,id,phase:1,aim:new V()}
@@ -105,7 +105,7 @@ export function battle(scene:T.Scene,player:T.Group){
  if(f.status>=0&&f.status!==el){
  const sum=f.status+el;amt+=sum===3?30:sum===2?42:26
  notify(['','Steam burst','Overload','Chain lightning'][sum],1.25)
- f.cool=1.5;f.wind=0;f.status=-1
+ if(f.type!==3){f.cool=1.5;f.wind=0}f.status=-1
  }else{f.status=el;f.remaining=5}
  }
  damage(f,amt);freeze=.066;sound('impact')
@@ -162,7 +162,7 @@ export function battle(scene:T.Scene,player:T.Group){
  if(type===0)p.lerp(e.aim,.79)
  burst(e.aim,'#ff7347');sound('impact')
  if(pos.distanceTo(e.aim)<radius&&dodge<.36&&hit<=0){game.hp-=type===3?29:14;hit=.66}
- e.cool=e.phase===2?.62:1.55
+ e.cool=e.phase===2?.78:1.55
  }
  }else if(d<reach&&e.cool<=0){
  e.aim.copy(type===1?p:pos);e.aim.y=ground(e.aim.x,e.aim.z);e.wind=type===0?.72:1.15

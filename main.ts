@@ -1,3 +1,4 @@
+import {adventure,options} from './quest'
 import {battle,game,notify,elements,tints} from './battle'
 import {sculpt} from './sera'
 import {decorate,obstacles} from './valley'
@@ -7,14 +8,17 @@ import {SkyMesh} from 'three/addons/objects/SkyMesh.js'
 import {V,C,mesh,glow,landscape,height,ground,cos,sin,PI,abs,min,max,clamp,step} from './land'
 const $=(s:string)=>document.getElementById(s)!
 const query=new URLSearchParams(location.search)
+const bar=$('progress') as HTMLProgressElement;bar.value=1
 const renderer=new T.WebGPURenderer({antialias:!query.has('gl'),forceWebGL:query.has('gl')||!navigator.gpu})
 document.body.append(renderer.domElement)
 try{await renderer.init()}catch{$('loading').textContent='Aetherveil needs WebGPU or WebGL 2. Enable graphics acceleration and reload.';await new Promise(()=>{})}
+bar.value=2
 renderer.toneMapping=T.ACESFilmicToneMapping
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.09,2600)
-function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)}
-window.onresize=resize;resize()
+function resize(){renderer.setPixelRatio(options.quality==="Low"?.72:options.quality==="Medium"?.88:options.quality==="Ultra"?min(1.5,devicePixelRatio):1);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false)}
+window.addEventListener("input",resize);window.onresize=resize;resize()
 const world=landscape(scene)
+bar.value=3
 const sky=new SkyMesh();sky.scale.setScalar(2000);scene.add(sky)
 sky.turbidity.value=2;sky.rayleigh.value=2.45
 const sun=new T.DirectionalLight(),ambient=new T.HemisphereLight(0xe2f3ff,0xffdcc2,1.4)
@@ -28,26 +32,34 @@ let mode='walk',exhausted=false,dodge=0,jumpReady=true
 const contact=mesh(scene,new T.CircleGeometry(.48,24).rotateX(-PI/2),new T.MeshBasicMaterial({color:0x081726,transparent:true,opacity:.34,depthWrite:false}))
 const pos=player.position;pos.set(0,ground(0,166),166)
 const weather=decorate(scene,world,pos)
+bar.value=4
 const combat=battle(scene,player)
 const keys=new Set<string>()
 let vy=0,yaw=-.23,pitch=.075,stamina=100,elapsed=0,last=performance.now(),hour=Number(query.get('hour')??8.5),rain=query.has('rain')
 if(query.has("test"))Object.assign(window,{inspectGame:{pos,game,foes:combat.foes,warp:(x:number,z:number)=>{pos.set(x,ground(x,z),z);focus.copy(pos).y+=1.4;yaw=0},set:(h:number,r:boolean)=>{hour=h;rain=r}}})
-window.onkeydown=e=>{
- keys.add(e.code)
- if(e.repeat)return
- if(e.code==='KeyR')combat.lock()
- if(['Digit1','Digit2','Digit3'].includes(e.code))game.element=Number(e.code.at(-1))-1
+const mapped=(code:string)=>Object.keys(options.bindings).find(k=>options.bindings[k]===code)??code
+function press(code:string){
+ if(code==='Enter'&&!game.started){yaw=-.23;pitch=.075}
+ quest.input(code)
+ if(!game.started||game.paused)return
+ keys.add(code)
+ if(code==='KeyR')combat.lock()
+ if(['Digit1','Digit2','Digit3'].includes(code))game.element=Number(code.at(-1))-1
 }
-window.onpointerdown=e=>{if(e.button===0)keys.add('KeyJ')}
+window.onkeydown=e=>{if(!e.repeat)press(mapped(e.code))}
+window.onpointerdown=e=>{if(e.target===renderer.domElement&&e.button===0&&e.pointerType==='mouse')press('KeyJ')}
 window.onpointerup=()=>keys.delete('KeyJ')
-window.onkeyup=e=>keys.delete(e.code)
+window.onkeyup=e=>{if(mapped(e.code)!=='KeyE')keys.delete(mapped(e.code))}
 window.onblur=()=>keys.clear()
-window.onpointermove=e=>{if(e.buttons){yaw+=e.movementX*.004;pitch=clamp(pitch+e.movementY*.004,-.85,1.28)}}
+window.onpointermove=e=>{if(e.buttons&&game.started&&!game.paused&&e.pointerType==="mouse"){yaw+=e.movementX*.004*options.sensitivity;pitch=clamp(pitch+e.movementY*.004*options.sensitivity,-.85,1.28)}}
 const focus=pos.clone().add(new V(0,1.4,0)),dir=new V()
+$('begin').addEventListener('click',()=>{yaw=-.23;pitch=.075;elapsed=0})
+const quest=adventure(scene,player,world.ring,keys,()=>{vy=0;focus.copy(pos).y+=1.4})
 function frame(now:number){
- const dt=min(.05,(now-last)/1000);last=now;elapsed+=dt
+ if(game.paused){last=now;requestAnimationFrame(frame);return}
+ const dt=query.has('simulate')?.05:min(.05,(now-last)/1000);last=now;elapsed+=dt
  hour=(hour+dt/45)%24
- if(!query.has('test'))rain=elapsed%320>215&&elapsed%320<291
+ if(!query.has('test'))rain=game.won||elapsed%320>215&&elapsed%320<291
  const storm=rain&&elapsed%320>245
  const angle=(hour-6)*PI/12,day=step(-.13,.52,sin(angle))
  sky.sunPosition.value.set(-.52*cos(angle),sin(angle),-.86*abs(cos(angle))).normalize()
@@ -62,6 +74,8 @@ function frame(now:number){
  sky.cloudScale.value=.00065
  renderer.toneMappingExposure=.62+(.2*(1-day))
  ambient.color.set('#95b6ff').lerp(new C('#f5fbff'),day)
+ if(!game.started){yaw=-.42+.06*sin(elapsed*.16);pitch=.08}
+ quest.tick(elapsed,yaw)
  const state=combat.tick(dt,elapsed,keys,dodge,rain)
  if(combat.lockTarget){
  const target=combat.lockTarget,angle=Math.atan2(target.x-pos.x,pos.z-target.z)
@@ -113,7 +127,12 @@ function frame(now:number){
  rim.position.copy(pos).addScaledVector(back,1.45).add(new V(-.72,1.95,0))
  rim.intensity=day*4.5+2
  weather(elapsed,day,rain)
- renderer.render(scene,camera)
+ if(!game.started){
+ camera.position.set(3+sin(elapsed*.13),69,164);camera.lookAt(-65,49,-87)
+ player.visible=false
+ }else player.visible=true
+ if(!query.has('simulate'))renderer.render(scene,camera)
+ if(bar.value!==5)bar.value=5
  $('loading')?.remove()
  requestAnimationFrame(frame)
 }

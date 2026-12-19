@@ -1,4 +1,15 @@
 <!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>Aetherveil • The Valley of Fallen Rain</title><link rel="icon" href="data:,"></head><body>
-<div id="loading">A E T H E R V E I L<progress></progress></div>
-<div id="hud"><div id="life"></div><div id="message"></div><div id="area">WHISPERING PASS</div><div id="hint">WASD Move · Space Glide · J Slash · F Cast · 1–3 Elements · R Lock · Q Dodge</div><meter id="energy" max="100" value="100"></meter></div>
+<div id="loading">A E T H E R V E I L<progress id="progress" max="5" value="0"></progress></div>
+<div id="title"><section>
+<svg width="91" height="74" viewBox="0 0 100 80" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="50" cy="39" r="25"/><path d="M50 1L62 42 50 76 38 42Z M0 24L50 57 100 24 58 39 50 17 42 39Z M7 49L25 48 M75 48L93 49"/><path fill="currentColor" d="M50 28L54 43 50 54 46 43Z"/></svg>
+<h1>Aetherveil</h1><div class="subtitle">The Valley of Fallen Rain</div>
+<button id="begin">Begin journey</button><button id="preferences">Settings</button>
+</section></div>
+<div id="hud" hidden>
+<div id="life"></div><div id="message"></div><div id="area">WHISPERING PASS</div>
+<div id="compass"><span id="needle">↑</span><span id="goal"></span></div>
+<nav><button id="openmap" aria-label="Map">Map</button><button id="pause" aria-label="Pause">Pause</button></nav>
+<div id="context"></div><div id="hint">WASD Move · Space Glide · J Slash · F Cast · 1–3 Elements · R Lock · Q Dodge · E Use</div>
+<meter id="energy" max="100" value="100"></meter></div>
+<div id="sheet" hidden></div>
 <script type="module" src="/main.ts"></script></body></html>

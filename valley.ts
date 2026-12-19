@@ -2,6 +2,7 @@ import {burn} from './battle'
 import * as T from 'three/webgpu'
 import {uniform,positionWorld,positionLocal,positionGeometry,time,sin as wave,vec3,vec2,texture,mix,color,normalView,positionView,uv,attribute,mx_noise_float} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {sites} from "./battle"
 import {V,C,mesh,pbr,glow,landscape,ground,height,noise,rand,PI,abs,min,max,sin,cos,step,clamp} from './land'
 
 export const obstacles:{x:number,z:number,r:number}[]=[]
@@ -50,8 +51,8 @@ export function decorate(scene:T.Scene,world:ReturnType<typeof landscape>,pos:T.
  x=(rand()-.5)*840;z=(rand()-.5)*820
  if(i<720){x=-80-rand()*198;z=rand()*245-180}
  h=height(x,z)
- }while(h<2||h>120||noise(x*.027,z*.027)<-.37||abs(x)<16&&abs(z-170)<32||abs(x-19)<7&&abs(z-133)<8)
- if(i<4){x=[-11,12,-15,16][i];z=[164,161,168,165][i];h=ground(x,z)}
+ }while(sites.some(([a,b])=>abs(x-a)<22&&abs(z-b)<22)||h<2||h>120||noise(x*.027,z*.027)<-.37||abs(x)<16&&abs(z-170)<32||abs(x-19)<7&&abs(z-133)<8)
+ if(i<4){x=[-18,16,-19,21][i];z=[164,161,168,165][i];h=ground(x,z)}
  const s=.55+rand()**2*1.2, conifer=i>3&&(h>45||rand()<.46)
  const tint=new C(conifer?'#1e4942':'#446b31').lerp(new C(conifer?'#5c813c':rand()<.26?'#ec9236':'#a5b23c'),rand())
  place(trunk,i,x,h-.65,z,s,s,s,'#ffffff');place(conifer?pines:canopy,conifer?pine++:broad++,x,h-.4,z,s,s,s,tint)
