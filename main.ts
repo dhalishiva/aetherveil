@@ -1,3 +1,4 @@
+import {sculpt} from './sera'
 import {decorate,obstacles} from './valley'
 import './style.css'
 import * as T from 'three/webgpu'
@@ -20,12 +21,14 @@ scene.add(sun,ambient,sun.target)
 renderer.toneMappingExposure=.84
 const fog=new T.FogExp2('#c9e3f2',.0021);scene.fog=fog
 const player=new T.Group();scene.add(player)
-const wisp=mesh(player,new T.OctahedronGeometry(.34),glow('#baffff',3),0,1,0)
-mesh(wisp,new T.TorusGeometry(.47,.025,6,48),glow('#ffc56a',2))
+const hero=sculpt(player)
+const rim=new T.PointLight('#ffe8c7',6,4,1.7);scene.add(rim)
+let mode='walk',exhausted=false,dodge=0,jumpReady=true
+const contact=mesh(scene,new T.CircleGeometry(.48,24).rotateX(-PI/2),new T.MeshBasicMaterial({color:0x081726,transparent:true,opacity:.34,depthWrite:false}))
 const pos=player.position;pos.set(0,ground(0,166),166)
 const weather=decorate(scene,world,pos)
 const keys=new Set<string>()
-let vy=0,yaw=0,pitch=.105,stamina=100,elapsed=0,last=performance.now(),hour=Number(query.get('hour')??8.5),rain=query.has('rain')
+let vy=0,yaw=-.23,pitch=.075,stamina=100,elapsed=0,last=performance.now(),hour=Number(query.get('hour')??8.5),rain=query.has('rain')
 if(query.has("test"))Object.assign(window,{inspectGame:{pos,set:(h:number,r:boolean)=>{hour=h;rain=r}}})
 window.onkeydown=e=>{keys.add(e.code)}
 window.onkeyup=e=>keys.delete(e.code)
@@ -52,23 +55,44 @@ function frame(now:number){
  ambient.color.set('#95b6ff').lerp(new C('#f5fbff'),day)
  const key=(s:string)=>Number(keys.has(s))
  dir.set(key('KeyD')-key('KeyA'),0,key('KeyS')-key('KeyW')).normalize().applyAxisAngle(new V(0,1,0),-yaw)
- const running=key('ShiftLeft')&&dir.lengthSq()&&stamina>0
- stamina=clamp(stamina+dt*(running?-11:16),0,100)
+ if(stamina<=0)exhausted=true
+ if(stamina>22)exhausted=false
+ const moving=dir.lengthSq()>0
+ if(moving)player.rotation.y+=Math.atan2(sin(Math.atan2(-dir.x,-dir.z)-player.rotation.y),cos(Math.atan2(-dir.x,-dir.z)-player.rotation.y))*(1-Math.exp(-16*dt))
+ const y=height(pos.x,pos.z),swim=y<-.65&&pos.y<.15
+ const slope=height(pos.x+dir.x*.5,pos.z+dir.z*.5)-y
+ const climb=moving&&slope>.46&&pos.y<y+.65&&!exhausted&&!swim
+ const fly=!swim&&!climb&&vy<0&&key('Space')&&pos.y>y+.45&&!exhausted
+ const running=!!key('ShiftLeft')&&moving&&!exhausted
+ if(key('KeyQ')&&stamina>=18&&dodge<=0){dodge=.67;stamina-=18}
+ dodge-=dt
+ mode=swim?'swim':climb?'climb':fly?'glide':pos.y>y+.24?'jump':'walk'
+ const speed=dodge>.41?16:swim?3.8:climb?2.35:fly?11:running?9.6:4.6
+ stamina=clamp(stamina+dt*(fly?-4:climb?-3.2:swim&&moving?-1.5:running?-9:15),0,100)
  ;($('energy') as HTMLMeterElement).value=stamina
- if(dir.lengthSq()){player.rotation.y=Math.atan2(-dir.x,-dir.z);pos.addScaledVector(dir,dt*(running?10:5))}
+ if(!moving&&(fly||dodge>.41))dir.set(sin(yaw),0,-cos(yaw))
+ if(!climb&&slope>.46&&pos.y<y+.3&&exhausted)dir.setScalar(0)
+ const prev=pos.clone()
+ pos.addScaledVector(dir,speed*dt)
  pos.x=clamp(pos.x,-490,490);pos.z=clamp(pos.z,-490,490)
- const floor=ground(pos.x,pos.z)
- if(key('Space')&&pos.y<=floor+.05)vy=8
- vy-=21*dt;pos.y+=vy*dt;if(pos.y<floor){pos.y=floor;vy=0}
- wisp.rotation.y=elapsed;wisp.position.y=1+.09*sin(elapsed*3)
+ for(const o of obstacles)if(abs(o.x-pos.x)<o.r+.22&&abs(o.z-pos.z)<o.r+.22&&pos.y<ground(o.x,o.z)+5){pos.copy(prev);break}
+ const floor=max(-1.04,height(pos.x,pos.z))
+ if(!key('Space'))jumpReady=true
+ if(jumpReady&&key('Space')&&pos.y<=floor+.09&&!swim){vy=8;jumpReady=false}
+ vy=fly?-2.5:vy-21*dt;pos.y+=vy*dt
+ if(pos.y<floor){pos.y=floor;vy=0}
+ contact.position.set(pos.x,ground(pos.x,pos.z)+.035,pos.z);contact.visible=mode==='walk'
+ hero.animate(dt,elapsed,moving?speed:0,mode)
  focus.lerp(pos.clone().add(new V(0,1.4,0)),1-expSmooth(dt))
  const back=new V(-sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
- for(let i=.3;i<5.5;i+=.15){
+ for(let i=.3;i<(fly?6.5:4.85);i+=.15){
  const test=focus.clone().addScaledVector(back,i)
  if(test.y<ground(test.x,test.z)+.2||obstacles.some(o=>abs(o.x-test.x)<o.r&&abs(o.z-test.z)<o.r&&abs(test.y-ground(o.x,o.z))<6))break
  camera.position.copy(test)
  }
  camera.lookAt(focus)
+ rim.position.copy(pos).addScaledVector(back,1.45).add(new V(-.72,1.95,0))
+ rim.intensity=day*4.5+2
  weather(elapsed,day,rain)
  renderer.render(scene,camera)
  $('loading')?.remove()
