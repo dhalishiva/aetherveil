@@ -11,7 +11,7 @@ export function noise(x:number,z:number){
  return (hash(u,v)*(1-a)+hash(u+1,v)*a)*(1-b)+(hash(u,v+1)*(1-a)+hash(u+1,v+1)*a)*b
 }
 export function river(x:number){return 15+18*sin(x*.031)-x*.17}
-export function height(x:number,z:number){
+function relief(x:number,z:number){
  const edge=hypot(x*.95,z),n=noise(x/84,z/84),rock=noise(x/24,z/24),fine=noise(x/7,z/7)
  const ridge=step(330,630,edge+62*n)
  let y=14+11*n+3*rock+fine+9*sin(.022*z+.01*x)+ridge*(120+100*abs(n)+32*rock+11*fine+20*sin(.035*x))
@@ -25,6 +25,12 @@ export function height(x:number,z:number){
  const shelf=step(151,166,z)*step(207,180,z)*step(33,8,abs(x))
  return base*(1-shelf)+(65+.04*(z-170)+.04*rock)*shelf
 }
+// Match the two actual terrain triangles underfoot.
+export function height(x:number,z:number){
+ const a=Math.floor(x/4)*4,b=Math.floor(z/4)*4,u=(x-a)/4,v=(z-b)/4
+ const l=relief(a,b+4),r=relief(a+4,b)
+ return u+v<=1?relief(a,b)*(1-u-v)+l*v+r*u:relief(a+4,b+4)*(u+v-1)+l*(1-u)+r*(1-v)
+}
 export const ground=(x:number,z:number)=>max(0,height(x,z))
 export function mesh<G extends T.BufferGeometry,M extends T.Material>(parent:T.Object3D,geo:G,mat:M,x=0,y=0,z=0){
  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m
@@ -32,9 +38,9 @@ export function mesh<G extends T.BufferGeometry,M extends T.Material>(parent:T.O
 export const pbr=(color:string,roughness=.82,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
 export const glow=(color:string,intensity=1)=>new T.MeshBasicMaterial({color:new C(color).multiplyScalar(intensity)})
 export function landscape(scene:T.Scene){
- const geo=new T.PlaneGeometry(1600,1320,320,600).rotateX(-PI/2)
+ const geo=new T.PlaneGeometry(1600,1600,400,400).rotateX(-PI/2)
  const pos=geo.attributes.position,colors=[]
- for(let i=0;i<pos.count;i++){pos.setY(i,height(pos.getX(i),pos.getZ(i)))}
+ for(let i=0;i<pos.count;i++){pos.setY(i,relief(pos.getX(i),pos.getZ(i)))}
  geo.computeVertexNormals()
  for(let i=0;i<pos.count;i++){
  const x=pos.getX(i),z=pos.getZ(i),y=pos.getY(i),ny=geo.attributes.normal.getY(i),n=noise(x/36,z/36)
