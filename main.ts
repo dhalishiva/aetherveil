@@ -1,3 +1,4 @@
+import {battle,game,notify,elements,tints} from './battle'
 import {sculpt} from './sera'
 import {decorate,obstacles} from './valley'
 import './style.css'
@@ -27,10 +28,18 @@ let mode='walk',exhausted=false,dodge=0,jumpReady=true
 const contact=mesh(scene,new T.CircleGeometry(.48,24).rotateX(-PI/2),new T.MeshBasicMaterial({color:0x081726,transparent:true,opacity:.34,depthWrite:false}))
 const pos=player.position;pos.set(0,ground(0,166),166)
 const weather=decorate(scene,world,pos)
+const combat=battle(scene,player)
 const keys=new Set<string>()
 let vy=0,yaw=-.23,pitch=.075,stamina=100,elapsed=0,last=performance.now(),hour=Number(query.get('hour')??8.5),rain=query.has('rain')
-if(query.has("test"))Object.assign(window,{inspectGame:{pos,set:(h:number,r:boolean)=>{hour=h;rain=r}}})
-window.onkeydown=e=>{keys.add(e.code)}
+if(query.has("test"))Object.assign(window,{inspectGame:{pos,game,foes:combat.foes,warp:(x:number,z:number)=>{pos.set(x,ground(x,z),z);focus.copy(pos).y+=1.4;yaw=0},set:(h:number,r:boolean)=>{hour=h;rain=r}}})
+window.onkeydown=e=>{
+ keys.add(e.code)
+ if(e.repeat)return
+ if(e.code==='KeyR')combat.lock()
+ if(['Digit1','Digit2','Digit3'].includes(e.code))game.element=Number(e.code.at(-1))-1
+}
+window.onpointerdown=e=>{if(e.button===0)keys.add('KeyJ')}
+window.onpointerup=()=>keys.delete('KeyJ')
 window.onkeyup=e=>keys.delete(e.code)
 window.onblur=()=>keys.clear()
 window.onpointermove=e=>{if(e.buttons){yaw+=e.movementX*.004;pitch=clamp(pitch+e.movementY*.004,-.85,1.28)}}
@@ -53,6 +62,14 @@ function frame(now:number){
  sky.cloudScale.value=.00065
  renderer.toneMappingExposure=.62+(.2*(1-day))
  ambient.color.set('#95b6ff').lerp(new C('#f5fbff'),day)
+ const state=combat.tick(dt,elapsed,keys,dodge,rain)
+ if(combat.lockTarget){
+ const target=combat.lockTarget,angle=Math.atan2(target.x-pos.x,pos.z-target.z)
+ pitch+=(.28-pitch)*min(1,dt*6);yaw+=Math.atan2(sin(angle-yaw),cos(angle-yaw))*min(1,dt*12)
+ }
+ $('life').textContent='✦  '+Math.ceil(game.hp)+'     /     '+game.maxHp+'　 '+elements[game.element]+'　◇ '+game.shards
+ $('life').style.borderColor=tints[game.element]
+ $('message').textContent=game.notice>0?game.signal:state.target?(state.locked?'◎  ':'')+['Briarhound','Hollow Sentinel','Stormwisp','Rainbound Colossus'][state.target.type]+'  ·  '+Math.ceil(state.target.hp):''
  const key=(s:string)=>Number(keys.has(s))
  dir.set(key('KeyD')-key('KeyA'),0,key('KeyS')-key('KeyW')).normalize().applyAxisAngle(new V(0,1,0),-yaw)
  if(stamina<=0)exhausted=true
@@ -67,7 +84,7 @@ function frame(now:number){
  if(key('KeyQ')&&stamina>=18&&dodge<=0){dodge=.67;stamina-=18}
  dodge-=dt
  mode=swim?'swim':climb?'climb':fly?'glide':pos.y>y+.24?'jump':'walk'
- const speed=dodge>.41?16:swim?3.8:climb?2.35:fly?11:running?9.6:4.6
+ const speed=state.freeze?0:dodge>.41?16:swim?3.8:climb?2.35:fly?11:running?9.6:4.6
  stamina=clamp(stamina+dt*(fly?-4:climb?-3.2:swim&&moving?-1.5:running?-9:15),0,100)
  ;($('energy') as HTMLMeterElement).value=stamina
  if(!moving&&(fly||dodge>.41))dir.set(sin(yaw),0,-cos(yaw))
@@ -82,15 +99,17 @@ function frame(now:number){
  vy=fly?-2.5:vy-21*dt;pos.y+=vy*dt
  if(pos.y<floor){pos.y=floor;vy=0}
  contact.position.set(pos.x,ground(pos.x,pos.z)+.035,pos.z);contact.visible=mode==='walk'
- hero.animate(dt,elapsed,moving?speed:0,mode)
+ hero.animate(dt,elapsed,moving?speed:0,mode,state.swing,state.hit)
  focus.lerp(pos.clone().add(new V(0,1.4,0)),1-expSmooth(dt))
+ const shoulder=new V(cos(yaw),0,sin(yaw)).multiplyScalar(state.locked?.74:.18)
  const back=new V(-sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch))
  for(let i=.3;i<(fly?6.5:4.85);i+=.15){
- const test=focus.clone().addScaledVector(back,i)
+ const test=focus.clone().add(shoulder).addScaledVector(back,i)
  if(test.y<ground(test.x,test.z)+.2||obstacles.some(o=>abs(o.x-test.x)<o.r&&abs(o.z-test.z)<o.r&&abs(test.y-ground(o.x,o.z))<6))break
  camera.position.copy(test)
  }
- camera.lookAt(focus)
+ if(state.freeze||state.hit>.56)camera.position.x+=.078*sin(elapsed*159)
+ camera.lookAt(focus.clone().add(shoulder))
  rim.position.copy(pos).addScaledVector(back,1.45).add(new V(-.72,1.95,0))
  rim.intensity=day*4.5+2
  weather(elapsed,day,rain)

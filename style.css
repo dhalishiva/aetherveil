@@ -9,3 +9,5 @@ canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
 #area{left:4%;transform:none;top:7%;border-left:2px solid #efce85;padding:6px 16px;background:linear-gradient(90deg,#16242b80,transparent)}
 #energy{appearance:none;height:4px;background:#27342e;border:0}
 #energy::-webkit-meter-bar{border:none;background:none}#energy::-webkit-meter-optimum-value{background:#f5d785}
+#life,#message{position:fixed;bottom:12%;left:4%;border-left:3px solid;padding:.55em 1em;background:linear-gradient(90deg,#122029cf,#0d1b2c65);text-shadow:0 1px 3px #000;font:14px system-ui}
+#message{top:15%;left:50%;transform:translateX(-50%);bottom:auto;border:none;border-bottom:1px solid #f0cd84;background:#182537aa}#message:empty{display:none}

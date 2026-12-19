@@ -1,3 +1,4 @@
+import {burn} from './battle'
 import * as T from 'three/webgpu'
 import {uniform,positionWorld,positionLocal,positionGeometry,time,sin as wave,vec3,vec2,texture,mix,color,normalView,positionView,uv,attribute,mx_noise_float} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -49,7 +50,7 @@ export function decorate(scene:T.Scene,world:ReturnType<typeof landscape>,pos:T.
  x=(rand()-.5)*840;z=(rand()-.5)*820
  if(i<720){x=-80-rand()*198;z=rand()*245-180}
  h=height(x,z)
- }while(h<2||h>120||noise(x*.027,z*.027)<-.37||abs(x)<12&&abs(z-170)<30)
+ }while(h<2||h>120||noise(x*.027,z*.027)<-.37||abs(x)<16&&abs(z-170)<32||abs(x-19)<7&&abs(z-133)<8)
  if(i<4){x=[-11,12,-15,16][i];z=[164,161,168,165][i];h=ground(x,z)}
  const s=.55+rand()**2*1.2, conifer=i>3&&(h>45||rand()<.46)
  const tint=new C(conifer?'#1e4942':'#446b31').lerp(new C(conifer?'#5c813c':rand()<.26?'#ec9236':'#a5b23c'),rand())
@@ -61,11 +62,11 @@ export function decorate(scene:T.Scene,world:ReturnType<typeof landscape>,pos:T.
  grass.setAttribute('position',new T.Float32BufferAttribute([-.055,0,0,.055,0,0,.022,.61,.09,-.026,.61,.09,0,1,.27],3))
  grass.setIndex([0,1,2,0,2,3,3,2,4]);grass.computeVertexNormals()
  const blade=new T.MeshBasicNodeMaterial({side:T.DoubleSide})
- const tip=positionGeometry.y
+ const scorch=uniform(new V(9999,0,0)),tip=positionGeometry.y
  const off=attribute('root','vec3'),wind=wave(off.x.mul(.65).add(off.z.mul(.4)).add(time.mul(2.6)))
  const away=off.sub(avatar),touch=away.length().smoothstep(.05,1.1).oneMinus()
  blade.positionNode=positionLocal.add(vec3(wind.mul(.36),touch.mul(-.63),wind.mul(.15)).mul(tip.mul(tip))).add(away.mul(touch).mul(tip))
- blade.colorNode=light.mul(tip.mul(.88).add(.27))
+ blade.colorNode=off.sub(scorch).length().smoothstep(1.2,3.45).mul(.8).add(.2).mul(light).mul(tip.mul(.88).add(.27))
  const blades=batch(grass,blade,47000),roots=new T.InstancedBufferAttribute(new Float32Array(47000*3),3)
  grass.setAttribute('root',roots);blades.frustumCulled=false
  const count=blades.count
@@ -112,7 +113,7 @@ export function decorate(scene:T.Scene,world:ReturnType<typeof landscape>,pos:T.
  stars.setAttribute('position',new T.Float32BufferAttribute(points,3))
  const starlight=new T.Points(stars,new T.PointsMaterial({size:1.65,fog:false,color:'#eaffff'}));scene.add(starlight)
  return (t:number,day:number,rain:boolean)=>{
- meadow();avatar.value.copy(pos);light.value.setScalar(.18+.87*day*(rain?.56:1))
+ meadow();scorch.value.copy(burn);avatar.value.copy(pos);light.value.setScalar(.18+.87*day*(rain?.56:1))
  wet.value=rain?1:0;starlight.visible=day<.25&&!rain;starlight.position.copy(pos)
  shower.visible=rain;fireflies.visible=day<.6
  for(let i=0;i<95;i++)place(mist,i,-138+sin(i*23)*4,1+((t*2+i*1.5)%6),64+sin(i*17)*12,3,2,3,'#ffffff',i)
